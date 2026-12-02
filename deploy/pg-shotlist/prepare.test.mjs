@@ -46,12 +46,27 @@ test('prepara somente HTML, CSS, WebP e cabeçalhos, preservando os bytes', asyn
   assert.equal(new URL('../../brand/pg-bot/mascot.webp', 'https://shotlist.example/').pathname, '/brand/pg-bot/mascot.webp');
 });
 
-test('aceita cabeçalhos CRLF preservando os bytes publicados', async t => {
-  const {root, pagesHeaders, outputDir} = await fixture(t);
-  const original = pagesHeaders.replace(/\n/g, '\r\n');
-  await writeFile(join(root, 'deploy/pg-shotlist/_headers'), original);
-  await prepareShotlistBundle({root, outputDir});
-  assert.equal(await readFile(join(outputDir, '_headers'), 'utf8'), original);
+test('valida cabeçalhos CRLF preservando os bytes e rejeita proteção enfraquecida', async t => {
+  const { root, outputDir, pagesHeaders } = await fixture(t);
+  const source = join(root, 'deploy/pg-shotlist/_headers');
+  const crlf = pagesHeaders.replace(/\n/g, '\r\n');
+  await writeFile(source, crlf);
+  await prepareShotlistBundle({ root, outputDir });
+  assert.deepEqual(await readFile(join(outputDir, '_headers')), Buffer.from(crlf));
+  await writeFile(source, crlf.replace('X-Frame-Options: DENY', 'X-Frame-Options: ALLOWALL'));
+  const unsafeOutput = join(root, 'dist/unsafe-shotlist');
+  await assert.rejects(() => prepareShotlistBundle({ root, outputDir: unsafeOutput }), /Cloudflare Pages/);
+  await assert.rejects(() => readFile(join(unsafeOutput, 'index.html')), { code: 'ENOENT' });
+});
+
+test('rejeita cabeçalhos obrigatórios presentes apenas em regra específica', async t => {
+  const { root, outputDir, pagesHeaders } = await fixture(t);
+  const misleading = "/*\n  X-Frame-Options: ALLOWALL\n/private/*\n" + pagesHeaders.slice(3);
+  await writeFile(join(root, 'deploy/pg-shotlist/_headers'), misleading);
+  await assert.rejects(() => prepareShotlistBundle({ root, outputDir }), /Cloudflare Pages/);
+  await assert.rejects(() => readFile(join(outputDir, 'index.html')), { code: 'ENOENT' });
+  await writeFile(join(root, 'deploy/pg-shotlist/_headers'), pagesHeaders + '  X-Frame-Options: ALLOWALL\n');
+  await assert.rejects(() => prepareShotlistBundle({ root, outputDir }), /Cloudflare Pages/);
 });
 
 test('não substitui um diretório de saída já existente', async t => {

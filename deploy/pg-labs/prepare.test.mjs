@@ -52,14 +52,31 @@ test('four Vercel lab bundles preserve HTML, CSS and WebP byte-for-byte', async 
   }
 });
 
-test('accepts CRLF Cloudflare headers without changing their bytes', async t => {
-  const {root} = await fixture(t);
+test('accepts CRLF headers byte-for-byte but rejects weakened CRLF protection', async t => {
+  const { root } = await fixture(t);
   const source = join(root, 'deploy/pg-labs/_headers');
-  const original = (await readFile(source, 'utf8')).replace(/\n/g, '\r\n');
-  await writeFile(source, original);
-  const outputDir = join(root, 'out', 'qa');
-  await prepareLabBundle({root, lab: 'qa', outputDir});
-  assert.equal(await readFile(join(outputDir, '_headers'), 'utf8'), original);
+  const crlf = (await readFile(source, 'utf8')).replace(/\n/g, '\r\n');
+  await writeFile(source, crlf);
+  const outputDir = join(root, 'out', 'qa-crlf');
+  await prepareLabBundle({ root, lab: 'qa', outputDir });
+  assert.deepEqual(await readFile(join(outputDir, '_headers')), Buffer.from(crlf));
+  await writeFile(source, crlf.replace('X-Frame-Options: DENY', 'X-Frame-Options: ALLOWALL'));
+  const unsafeOutput = join(root, 'out', 'qa-unsafe');
+  await assert.rejects(() => prepareLabBundle({ root, lab: 'qa', outputDir: unsafeOutput }), /Cloudflare Pages/);
+  await assert.rejects(() => readFile(join(unsafeOutput, 'index.html')), { code: 'ENOENT' });
+});
+
+test('rejects security headers present only under a more specific rule', async t => {
+  const { root } = await fixture(t);
+  const source = join(root, 'deploy/pg-labs/_headers');
+  const good = await readFile(source, 'utf8');
+  const misleading = ("/*\n  X-Frame-Options: ALLOWALL\n/private/*\n" + good.slice(3)).replace(/\n/g, '\r\n');
+  await writeFile(source, misleading);
+  const outputDir = join(root, 'out', 'qa-misleading');
+  await assert.rejects(() => prepareLabBundle({ root, lab: 'qa', outputDir }), /Cloudflare Pages/);
+  await assert.rejects(() => readFile(join(outputDir, 'index.html')), { code: 'ENOENT' });
+  await writeFile(source, good + '  X-Frame-Options: ALLOWALL\n');
+  await assert.rejects(() => prepareLabBundle({ root, lab: 'qa', outputDir }), /Cloudflare Pages/);
 });
 
 test('rejects unknown labs without path traversal',async t=>{

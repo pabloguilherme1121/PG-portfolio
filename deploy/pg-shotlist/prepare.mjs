@@ -33,8 +33,14 @@ export async function prepareShotlistBundle({ root = defaultRoot, outputDir = jo
   }
   // Cloudflare Pages reads _headers from its published root, not vercel.json.
   const pagesHeaders = bytes[files.findIndex(([, to]) => to === '_headers')].toString('utf8').replace(/\r\n/g, '\n');
+  const lines = pagesHeaders.split('\n').slice(1);
+  const nextRule = lines.findIndex(line => line.length > 0 && !/^\s/.test(line));
+  const globalHeaders = (nextRule < 0 ? lines : lines.slice(0, nextRule)).map(line => line.trim());
   if (!pagesHeaders.startsWith('/*\n') ||
-      !requiredHeaders.every(([key, value]) => pagesHeaders.includes('\n  ' + key + ': ' + value + '\n'))) {
+      !requiredHeaders.every(([key, value]) => {
+        const matches = globalHeaders.filter(line => line.toLowerCase().startsWith(key.toLowerCase() + ':'));
+        return matches.length === 1 && matches[0] === key + ': ' + value;
+      })) {
     throw new Error('Cabeçalhos Cloudflare Pages insuficientes');
   }
   await mkdir(dirname(destination), { recursive: true });
