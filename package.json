@@ -52,7 +52,7 @@
     "overrides": {
       "tailwindcss>nanoid": "3.3.18",
       "postcss>nanoid": "3.3.18",
-      "@tailwindcss/oxide>tar": "7.5.21",
+      "@tailwindcss/oxide>tar": "8.0.2",
       "vite>rollup": "4.59.0",
       "vite>picomatch": "4.0.4",
       "@babel/helper-compilation-targets>browserslist": "4.28.7",
