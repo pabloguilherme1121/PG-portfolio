@@ -141,9 +141,25 @@ jobs:
           path: test-results
           if-no-files-found: ignore
 
-  deploy:
+  package-pages:
     if: github.event_name != 'pull_request'
     needs: [quality, static-isolation]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download validated build
+        uses: actions/download-artifact@v8
+        with:
+          name: pages-build
+          path: dist/public
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/public
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: [package-pages]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -154,19 +170,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Download validated build
-        uses: actions/download-artifact@v8
-        with:
-          name: pages-build
-          path: dist/public
       - name: Configure Pages
         uses: actions/configure-pages@v6
         with:
           enablement: true
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist/public
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
