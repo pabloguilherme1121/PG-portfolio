@@ -12,3 +12,4 @@ Portfólio de Pablo Guilherme com quatro estudos independentes para comércio lo
 ## Acervo pessoal
 
 A aba Meu acervo usa IndexedDB do perfil atual neste endereço. Não envia os arquivos para o servidor e não oferece sincronização, acesso protegido por conta ou garantia de retenção. Limite individual de 250 MB, sujeito à cota do navegador. Guarde os originais fora do navegador. Baixe o arquivo pelo botão Abrir peça. Para arquivos privados, nunca use a pasta pública do repositório.
+A vitrine fica na branch pg-criativos do PG-portfolio. Não mescle esta branch independente na main. O deploy desta edição é separado do GitHub Pages.
