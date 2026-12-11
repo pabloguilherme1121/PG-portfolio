@@ -1,0 +1,39 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>APP-01 | Retorno de orçamentos</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#152a26;font:16px/1.5 system-ui,sans-serif}main{max-width:880px;margin:auto;padding:24px 16px 48px}header{background:#123e35;color:white;padding:24px;border-radius:16px}h1{margin:4px 0;font-size:clamp(1.7rem,5vw,2.6rem);line-height:1.1}h2{font-size:1.25rem;margin:0 0 12px}p{margin:.5em 0}section,article{background:#fff;border:1px solid #c7dbd6;border-radius:12px;padding:16px;margin-top:14px}form,.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{display:grid;gap:4px;flex:1;min-width:160px}button,input,select{font:inherit;border:1px solid #79978e;border-radius:7px;padding:8px 10px;min-height:44px}button{background:#17604e;color:white;cursor:pointer}button.secondary{background:white;color:#164838}article h3{margin:0}article button{margin:8px 6px 0 0}#notice{min-height:1.5em}.badge{font-weight:650}.late{color:#a42c20}:focus-visible{outline:3px solid #0073a0;outline-offset:3px}</style>
+<main><header><strong>APP-01 · DEMONSTRAÇÃO</strong><h1>Retorno de orçamentos</h1><p>Loja de materiais · Estudo de interface</p></header>
+<p>Orçamentos fictícios, sem envio externo. Não use dados de clientes neste teste.</p>
+<section><h2 id="formTitle">Novo orçamento de teste</h2><form id="form"><label>Referência fictícia<input id="ref" required maxlength="48" placeholder="Ex.: TESTE-04"></label><label>Responsável fictício<input id="owner" required maxlength="48" placeholder="Ex.: Vendedor A"></label><label>Data de retorno<input id="date" type="date" required></label><button id="save">Adicionar</button><button type="button" class="secondary" id="cancel" hidden>Cancelar edição</button></form><p id="notice" role="status"></p></section>
+<section><h2>Fila de retorno</h2><div class="filters"><label>Mostrar<select id="filter"><option value="due">Para hoje ou atrasados</option><option value="open">Todos em aberto</option><option value="done">Retornos feitos</option><option value="all">Todos</option></select></label><button type="button" class="secondary" id="reset">Repor exemplos</button></div><p id="counts"></p><div id="list"></div></section>
+<p>O teste é local: as alterações ficam no navegador, quando ele permite armazenamento. A fila só vale um piloto se a loja ainda não tiver esse controle.</p>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id), key="pg-vitrine-01";
+function day(delta=0){const d=new Date();d.setDate(d.getDate()+delta);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
+function demo(){return [{id:"a",ref:"TESTE-01",owner:"Vendedor A",date:day(-1),done:false},{id:"b",ref:"TESTE-02",owner:"Vendedora B",date:day(),done:false},{id:"c",ref:"TESTE-03",owner:"Vendedor A",date:day(2),done:false}]}
+function valid(x){return x&&typeof x.id==="string"&&typeof x.ref==="string"&&typeof x.owner==="string"&&typeof x.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&typeof x.done==="boolean"}
+let rows=demo(), edit=null, incompatible=false;
+const incompatibility="Dados salvos incompatíveis. Os exemplos foram exibidos e os dados originais foram preservados.";
+try{
+  const raw=localStorage.getItem(key);
+  if(raw!==null){
+    try{
+      const saved=JSON.parse(raw);
+      if(!Array.isArray(saved)||!saved.every(valid))throw new Error("Formato incompatível");
+      rows=saved;
+    }catch{incompatible=true;$("notice").textContent=incompatibility;}
+  }
+}catch{$("notice").textContent="O navegador não disponibilizou os dados salvos."}
+function set(next,msg){
+  rows=next;
+  if(incompatible){$("notice").textContent=msg+" Alteração só nesta sessão. "+incompatibility;render();return;}
+  try{localStorage.setItem(key,JSON.stringify(rows));$("notice").textContent=msg;}
+  catch{$("notice").textContent=msg+" Alteração só nesta sessão; o navegador não salvou."}
+  render();
+}
+function matches(x,f,t){return f==="all"||(f==="done"?x.done:!x.done&&(f==="open"||x.date<=t))}
+function render(){const now=day();const f=$("filter").value;const list=$("list");list.replaceChildren();const open=rows.filter(x=>!x.done);$("counts").textContent=open.length+" em aberto · "+open.filter(x=>x.date<now).length+" atrasado(s)";const shown=rows.filter(x=>matches(x,f,now)).sort((a,b)=>a.date.localeCompare(b.date));if(!shown.length){list.textContent="Nenhum orçamento neste filtro.";return}for(const x of shown){const a=document.createElement("article");const h=document.createElement("h3");h.textContent=x.ref;const p=document.createElement("p");p.textContent=x.owner+" · retorno em "+x.date.split("-").reverse().join("/");const state=document.createElement("p");state.className="badge"+(!x.done&&x.date<now?" late":"");state.textContent=x.done?"Retorno feito":x.date<now?"Atrasado":x.date===now?"Para hoje":"Agendado";const e=document.createElement("button");e.className="secondary";e.textContent="Editar";e.onclick=()=>{edit=x.id;$("ref").value=x.ref;$("owner").value=x.owner;$("date").value=x.date;$("formTitle").textContent="Editar "+x.ref;$("save").textContent="Salvar";$("cancel").hidden=false;$("ref").focus()};const b=document.createElement("button");b.textContent=x.done?"Reabrir":"Marcar retorno feito";b.onclick=()=>set(rows.map(y=>y.id===x.id?{...y,done:!y.done}:y),x.done?"Orçamento reaberto.":"Retorno registrado.");a.append(h,p,state,e,b);list.append(a)}}
+function clear(){edit=null;$("form").reset();$("date").value=day();$("formTitle").textContent="Novo orçamento de teste";$("save").textContent="Adicionar";$("cancel").hidden=true}
+$("form").onsubmit=e=>{e.preventDefault();const ref=$("ref").value.trim(),owner=$("owner").value.trim(),date=$("date").value;if(!ref||!owner||!date){$("notice").textContent="Preencha referência, responsável e data.";return}if(rows.some(x=>x.id!==edit&&x.ref.toLowerCase()===ref.toLowerCase())){$("notice").textContent="Já existe um orçamento com essa referência.";return}const id=edit,msg=id?"Orçamento atualizado.":"Orçamento de teste adicionado.";const next=id?rows.map(x=>x.id===id?{...x,ref,owner,date}:x):[...rows,{id:Date.now().toString(36)+Math.random().toString(36).slice(2),ref,owner,date,done:false}];clear();$("filter").value="all";set(next,msg)};
+$("filter").onchange=render;$("cancel").onclick=clear;$("reset").onclick=()=>{if(confirm("Descartar as alterações de teste e repor os exemplos?")){clear();$("filter").value="due";set(demo(),"Exemplos repostos.")}};clear();render();
+</script></html>
+
